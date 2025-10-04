@@ -1,0 +1,166 @@
+-- Superhero Powers Script (StarterCharacterScripts)
+
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local char = script.Parent
+local humanoid = char:WaitForChild("Humanoid")
+local HRP = char:WaitForChild("HumanoidRootPart")
+
+-- =====================
+-- Motor6D setup (poses)
+-- =====================
+local function getJoint(part)
+	for _, obj in ipairs(part:GetChildren()) do
+		if obj:IsA("Motor6D") then
+			return obj
+		end
+	end
+end
+
+local rightArm = char:WaitForChild("RightUpperArm")
+local leftArm = char:WaitForChild("LeftUpperArm")
+local torso = char:WaitForChild("UpperTorso")
+
+local rightShoulder = getJoint(rightArm)
+local leftShoulder = getJoint(leftArm)
+local waist = getJoint(torso)
+
+local origRight = rightShoulder and rightShoulder.C0
+local origLeft = leftShoulder and leftShoulder.C0
+local origWaist = waist and waist.C0
+
+-- =====================
+-- Poses
+-- =====================
+local function poseShoot()
+	if rightShoulder then
+		rightShoulder.C0 = CFrame.new(1, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
+	end
+	if waist then
+		waist.C0 = origWaist * CFrame.Angles(math.rad(-20), 0, 0)
+	end
+end
+
+local function poseFly()
+	if rightShoulder then
+		rightShoulder.C0 = CFrame.new(1, 0.5, 0) * CFrame.Angles(math.rad(-90), 0, 0)
+	end
+	if leftShoulder then
+		leftShoulder.C0 = CFrame.new(-1, 0.5, 0) * CFrame.Angles(math.rad(-30), 0, 0)
+	end
+	if waist then
+		waist.C0 = origWaist * CFrame.Angles(math.rad(10), 0, 0)
+	end
+end
+
+local function resetPose()
+	if rightShoulder then rightShoulder.C0 = origRight end
+	if leftShoulder then leftShoulder.C0 = origLeft end
+	if waist then waist.C0 = origWaist end
+end
+
+-- =====================
+-- Ataques Visuales
+-- =====================
+local function shootRay()
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	if not hand then return end
+
+	local ray = Instance.new("Part")
+	ray.Size = Vector3.new(0.3, 0.3, 12)
+	ray.Anchored = true
+	ray.CanCollide = false
+	ray.Material = Enum.Material.Neon
+	ray.BrickColor = BrickColor.new("Really red") -- rojo
+	ray.CFrame = hand.CFrame * CFrame.new(0, 0, -6)
+	ray.Parent = workspace.CurrentCamera -- solo cliente lo ve
+
+	game:GetService("Debris"):AddItem(ray, 0.2)
+end
+
+-- =====================
+-- Poderes
+-- =====================
+
+-- 1. LASER BEAM
+local function laserBeam()
+	print(">> LASER BEAM")
+	poseShoot()
+	shootRay()
+	task.wait(0.5)
+	resetPose()
+end
+
+-- 2. BURST OF LASER BEAM
+local function burstLaser()
+	print(">> BURST OF LASER BEAM")
+	poseShoot()
+	for i = 1, 5 do
+		shootRay()
+		task.wait(0.1)
+	end
+	resetPose()
+end
+
+-- 3. FLY
+local flying = false
+local bodyVel, bodyGyro
+
+local function startFly()
+	if flying then return end
+	print(">> FLY")
+	flying = true
+
+	bodyVel = Instance.new("BodyVelocity")
+	bodyVel.MaxForce = Vector3.new(1e5, 1e5, 1e5)
+	bodyVel.Velocity = Vector3.zero
+	bodyVel.Parent = HRP
+
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.MaxTorque = Vector3.new(1e5, 1e5, 1e5)
+	bodyGyro.CFrame = HRP.CFrame
+	bodyGyro.Parent = HRP
+
+	poseFly()
+
+	RunService.RenderStepped:Connect(function()
+		if flying then
+			local cam = workspace.CurrentCamera
+			bodyGyro.CFrame = CFrame.new(HRP.Position, HRP.Position + cam.CFrame.LookVector)
+			bodyVel.Velocity = cam.CFrame.LookVector * 80
+		end
+	end)
+end
+
+local function stopFly()
+	flying = false
+	if bodyVel then bodyVel:Destroy() end
+	if bodyGyro then bodyGyro:Destroy() end
+	resetPose()
+end
+
+-- =====================
+-- Controles
+-- =====================
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then return end
+
+	-- C = Laser Beam
+	if input.KeyCode == Enum.KeyCode.C then
+		laserBeam()
+	end
+
+	-- V = Burst of Laser Beam
+	if input.KeyCode == Enum.KeyCode.V then
+		burstLaser()
+	end
+
+	-- F = Fly (toggle)
+	if input.KeyCode == Enum.KeyCode.F then
+		if flying then
+			stopFly()
+		else
+			startFly()
+		end
+	end
+end)
